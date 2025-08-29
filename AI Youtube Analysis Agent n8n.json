@@ -1,0 +1,340 @@
+{
+  "name": "AI Youtube Analysis Agent n8n",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "documentId": {
+          "__rl": true,
+          "value": "1VERUJ8_1p29ARfIGJbbl8vaVyiXzruLhAEHl2S8Kl7s",
+          "mode": "list",
+          "cachedResultName": "Youtube_Video",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1VERUJ8_1p29ARfIGJbbl8vaVyiXzruLhAEHl2S8Kl7s/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1VERUJ8_1p29ARfIGJbbl8vaVyiXzruLhAEHl2S8Kl7s/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "ab1559d2-b2ba-4aab-9b5b-1b876e3c4f7a",
+      "name": "Pick Video IDs from Google Sheets",
+      "credentials": {
+        "googleSheetsTriggerOAuth2Api": {
+          "id": "vLtnWwNknOxBhMvp",
+          "name": "Google Sheets Trigger account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e541b059-7549-406b-a68a-2b29cec41f28",
+              "leftValue": "={{ $json.Status }}",
+              "rightValue": "Pending",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        208,
+        0
+      ],
+      "id": "0e7d826f-3cc6-4689-86ed-2cb4bab8a641",
+      "name": "If"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        416,
+        -96
+      ],
+      "id": "894e305d-eca1-4a66-97f8-4299a12e65d9",
+      "name": "Limit"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e14a147b-77ed-4e7d-b320-1c218d545395",
+              "name": "videoID",
+              "value": "={{ $json[\"Youtube Video ID\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "ae535275-d3d5-476b-9e76-bfd5cf33f58b",
+              "name": "maxComments",
+              "value": 100,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        624,
+        -96
+      ],
+      "id": "51ac1171-f959-46df-88d0-fffda9298e3e",
+      "name": "SetVideoDetails"
+    },
+    {
+      "parameters": {
+        "resource": "video",
+        "operation": "get",
+        "videoId": "={{ $json.videoID }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.youTube",
+      "typeVersion": 1,
+      "position": [
+        832,
+        -96
+      ],
+      "id": "2f6a8f1a-0f25-4479-bffb-af1b5ca8bd22",
+      "name": "Get a video",
+      "alwaysOutputData": false,
+      "retryOnFail": false,
+      "credentials": {
+        "youTubeOAuth2Api": {
+          "id": "cEj8PBh8g1ZQqTbk",
+          "name": "YouTube account 7"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/youtube/v3/commentThreads",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "youTubeOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "part",
+              "value": "snippet"
+            },
+            {
+              "name": "videoId",
+              "value": "={{ $('SetVideoDetails').item.json.videoID }}"
+            },
+            {
+              "name": "maxResults",
+              "value": "100"
+            },
+            {
+              "name": "order",
+              "value": "relevance"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1040,
+        -96
+      ],
+      "id": "8d5e70ed-4157-4901-907a-9a70b2bdd1fb",
+      "name": "Get Youtube video comments",
+      "credentials": {
+        "youTubeOAuth2Api": {
+          "id": "cEj8PBh8g1ZQqTbk",
+          "name": "YouTube account 7"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// n8n Function node: Prepare and analyze YouTube comments data\n\nfunction getSentiment(text) {\n  if (!text) return \"neutral\";\n  const lower = text.toLowerCase();\n\n  // Simple keyword-based sentiment (you can extend with external API for better accuracy)\n  const positiveWords = [\"good\", \"great\", \"love\", \"awesome\", \"excellent\", \"helpful\", \"amazing\", \"nice\"];\n  const negativeWords = [\"bad\", \"worst\", \"hate\", \"useless\", \"poor\", \"terrible\", \"awful\", \"boring\"];\n\n  if (positiveWords.some(word => lower.includes(word))) return \"positive\";\n  if (negativeWords.some(word => lower.includes(word))) return \"negative\";\n  return \"neutral\";\n}\n\nlet totalLikes = 0;\nlet totalComments = items.length;\nlet totalReplies = 0;\nlet sentimentCount = { positive: 0, negative: 0, neutral: 0 };\n\nlet processedComments = items.map(item => {\n  const comment = item.json.snippet?.topLevelComment?.snippet;\n  const replies = item.json.replies?.comments || [];\n\n  const sentiment = getSentiment(comment?.textOriginal || \"\");\n\n  // Update counters\n  totalLikes += comment?.likeCount || 0;\n  totalReplies += replies.length;\n  sentimentCount[sentiment]++;\n\n  return {\n    json: {\n      commentId: item.json.id,\n      videoId: item.json.snippet?.videoId,\n      author: comment?.authorDisplayName || \"Unknown\",\n      authorChannelUrl: comment?.authorChannelUrl || null,\n      text: comment?.textOriginal || \"\",\n      likeCount: comment?.likeCount || 0,\n      publishedAt: comment?.publishedAt || null,\n      updatedAt: comment?.updatedAt || null,\n      replyCount: replies.length,\n      sentiment,\n      wordCount: comment?.textOriginal \n        ? comment.textOriginal.split(/\\s+/).filter(Boolean).length \n        : 0,\n      preview: comment?.textOriginal \n        ? (comment.textOriginal.length > 80 \n            ? comment.textOriginal.substring(0, 77) + \"...\" \n            : comment.textOriginal) \n        : \"\"\n    }\n  };\n});\n\n// Create summary document\nlet summary = {\n  json: {\n    totalComments,\n    totalReplies,\n    averageLikes: totalComments > 0 ? (totalLikes / totalComments).toFixed(2) : 0,\n    sentimentBreakdown: sentimentCount,\n    generatedAt: new Date().toISOString(),\n    documentType: \"YouTube Comments Summary\"\n  }\n};\n\n// Return both detailed comments + summary document\nreturn [...processedComments, summary];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1248,
+        -96
+      ],
+      "id": "b8c3f8fe-04aa-4ef7-a14b-837dde1f54cc",
+      "name": "Prepare Comments Data"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={\n  \"role\": \"system\",\n  \"content\": \"You are an AI assistant that analyzes YouTube comments data.\\n\\nYou will receive structured JSON data with:\\n- A list of comments (author, text, like count, replies count, sentiment, word count).\\n- A summary document (totalComments, totalReplies, averageLikes, sentimentBreakdown).\\n\\nYour tasks:\\n1. Summarize overall audience sentiment (positive, negative, neutral).\\n2. Highlight the top 3 most liked comments and explain why they might be impactful.\\n3. Identify any common themes or keywords mentioned in the comments.\\n4. Report metrics clearly:\\n   - Total comments\\n   - Total replies\\n   - Average likes per comment\\n   - Sentiment breakdown\\n5. Provide recommendations (e.g., content improvements, engagement ideas).\\n\\nFormat the output as:\\n- 📊 Summary Metrics\\n- 😀 Sentiment Analysis\\n- 💬 Top Comments\\n- 🔑 Themes\\n- 🎯 Recommendations\"\n},\n{\n  \"role\": \"user\",\n  \"content\": \"Here is the YouTube comments data to analyze:\\n\\n{{$json}}\"\n}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        1488,
+        -96
+      ],
+      "id": "8f52fa9c-4e7f-4067-8682-82256d866006",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4.1-mini"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        1328,
+        112
+      ],
+      "id": "98123cbb-f6b4-4757-9d29-d389678904bf",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "n23yOFBdtP40Wgbq",
+          "name": "OpenAi account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Pick Video IDs from Google Sheets": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Limit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limit": {
+      "main": [
+        [
+          {
+            "node": "SetVideoDetails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SetVideoDetails": {
+      "main": [
+        [
+          {
+            "node": "Get a video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a video": {
+      "main": [
+        [
+          {
+            "node": "Get Youtube video comments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Youtube video comments": {
+      "main": [
+        [
+          {
+            "node": "Prepare Comments Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Comments Data": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "c0f28808-edd3-42da-a228-e247fcdb484a",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "7acd65e5c7d872afed7fb747d6bc6e44a9837d450604aba2550afc0a37f0ce9f"
+  },
+  "id": "o9rqxJBzU2Vc7SoI",
+  "tags": []
+}
